@@ -1,0 +1,18 @@
+# ── Entornos y caches de Python ────────────────────────────────────────────
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# ── Datos de la biblioteca real ────────────────────────────────────────────
+# La biblioteca de DXF y los outputs generados contienen información de
+# clientes y proyectos reales. NUNCA se versionan.
+data/
+logs/
+
+# ── IDE / Sistema operativo ────────────────────────────────────────────────
+.vs/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini

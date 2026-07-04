@@ -1,0 +1,20 @@
+# requirements.txt
+# Instalación: pip install -r requirements.txt
+
+# ── Lectura y escritura de archivos DXF ───────────────────────────────────
+ezdxf>=1.1.0
+
+# ── Geometría 2D, sanitización y validación ──────────────────────────────
+shapely>=2.0.0
+
+# ── Operaciones de polígonos para NFP (wheels precompilados para Windows) ─
+pyclipper>=1.3.0
+
+# ── Algoritmo genético para nesting (puro Python, sin compilación) ────────
+deap>=1.4.0
+
+# ── Visualización / preview PNG ──────────────────────────────────────────
+matplotlib>=3.7.0
+
+# ── Tests ─────────────────────────────────────────────────────────────────
+pytest>=7.0.0
