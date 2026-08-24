@@ -40,6 +40,7 @@ from config import (
     GA_GENERACIONES,
 )
 from models import Piece, Sheet, PlacedPiece, NestResult
+from core.remnants import extraer_retazos
 from utils.logger import get_logger
 
 logger = get_logger(__name__)
@@ -408,17 +409,25 @@ def anidar_grupo(
             logger.warning("  Layout warning: %s", e)
 
         eficiencia = _calcular_eficiencia(placed, sheet)
+
+        # El sobrante se mide sobre el layout definitivo, no sobre el que
+        # evaluó el GA: solo la grilla fina da medidas útiles en planta.
+        retazos = extraer_retazos(placed, sheet, espaciado)
+
         resultado  = NestResult(
             sheet      = sheet,
             placed     = placed,
             eficiencia = eficiencia,
             es_parcial = es_parcial,
+            retazos    = retazos,
         )
         resultados.append(resultado)
 
         logger.info(
-            "  Chapa #%d: %d piezas | %.1f%% eficiencia%s",
+            "  Chapa #%d: %d piezas | %.1f%% eficiencia | "
+            "%.1f%% retazo | %.1f%% scrap%s",
             numero_chapa, len(placed), eficiencia,
+            resultado.porcentaje_retazo, resultado.porcentaje_scrap,
             " [parcial]" if es_parcial else "",
         )
 

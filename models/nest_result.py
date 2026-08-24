@@ -3,6 +3,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from .piece import Piece
 from .sheet import Sheet
+from .remnant import Remnant
 
 
 @dataclass
@@ -60,12 +61,16 @@ class NestResult:
     es_parcial : bool
         True si el resultado proviene de un timeout — la solución
         es la mejor encontrada hasta el corte, no la óptima.
+    retazos : list[Remnant]
+        Sobrante recuperable de esta chapa, con medidas conocidas.
+        Lo calcula core/remnants.py sobre el layout final.
     """
 
     sheet:      Sheet
     placed:     list[PlacedPiece] = field(default_factory=list)
     eficiencia: float             = 0.0
     es_parcial: bool              = False
+    retazos:    list[Remnant]     = field(default_factory=list)
 
     # ── Propiedades de conveniencia ────────────────────────────────────────
 
@@ -82,12 +87,39 @@ class NestResult:
                 total += pp.piece.ancho_bbox * pp.piece.alto_bbox
         return total
 
+    @property
+    def area_retazos(self) -> float:
+        """Área total del sobrante recuperable (mm²)."""
+        return sum(r.area for r in self.retazos)
+
+    @property
+    def porcentaje_retazo(self) -> float:
+        """
+        Qué parte de la chapa vuelve al stock como retazo con medida.
+        Es la mitad de la historia que `eficiencia` no cuenta.
+        """
+        if self.sheet.area == 0:
+            return 0.0
+        return (self.area_retazos / self.sheet.area) * 100.0
+
+    @property
+    def porcentaje_scrap(self) -> float:
+        """
+        Desperdicio real: ni se cortó como pieza, ni se recupera como
+        retazo. Este es el número que la fábrica no tenía.
+        """
+        return max(0.0, 100.0 - self.eficiencia - self.porcentaje_retazo)
+
     def resumen(self) -> str:
         parcial = " [PARCIAL - timeout]" if self.es_parcial else ""
+        retazo = (
+            f" | retazo {self.porcentaje_retazo:.1f}%"
+            if self.retazos else ""
+        )
         return (
             f"{self.sheet.nombre_archivo}: "
             f"{self.cantidad_piezas} piezas | "
-            f"eficiencia {self.eficiencia:.1f}%{parcial}"
+            f"eficiencia {self.eficiencia:.1f}%{retazo}{parcial}"
         )
 
     def __repr__(self) -> str:

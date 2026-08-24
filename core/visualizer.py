@@ -145,6 +145,30 @@ def generar_preview(
             ),
         )
 
+    # ── Dibujar retazos recuperables ──────────────────────────────────────
+    # Hachurado sobre el fondo, por debajo de las piezas: sirve para
+    # verificar de un vistazo que el rectángulo no pisa material cortado.
+    for retazo in resultado.retazos:
+        ax.add_patch(plt.Rectangle(
+            (retazo.x, retazo.y), retazo.ancho, retazo.alto,
+            facecolor="#76B7B2", edgecolor="#2C6E6A",
+            linewidth=1.2, linestyle="--",
+            alpha=0.35, hatch="//", zorder=1,
+        ))
+        ax.text(
+            retazo.x + retazo.ancho / 2,
+            retazo.y + retazo.alto / 2,
+            retazo.medida,
+            fontsize=6, ha="center", va="center",
+            color="#1F4E4B", fontweight="bold", zorder=1.5,
+        )
+
+    if resultado.retazos:
+        leyenda_items.append(mpatches.Patch(
+            facecolor="#76B7B2", edgecolor="#2C6E6A",
+            alpha=0.35, hatch="//", label="Retazo recuperable",
+        ))
+
     # ── Leyenda: un item por nombre único de pieza ─────────────────────────
     for nombre, color in colores_usados.items():
         label_corto = nombre if len(nombre) <= 20 else nombre[:19] + "…"
@@ -178,7 +202,9 @@ def generar_preview(
     titulo = (
         f"Espesor {sheet.espesor} mm  |  Chapa #{sheet.numero}  |  "
         f"{resultado.cantidad_piezas} piezas  |  "
-        f"Eficiencia: {resultado.eficiencia:.1f}%"
+        f"Eficiencia: {resultado.eficiencia:.1f}%  |  "
+        f"Retazo: {resultado.porcentaje_retazo:.1f}%  |  "
+        f"Scrap: {resultado.porcentaje_scrap:.1f}%"
         f"{parcial_txt}"
     )
     ax.set_title(titulo, fontsize=10, pad=10)

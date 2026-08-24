@@ -3,6 +3,7 @@
 venv/
 __pycache__/
 *.pyc
+.pytest_cache/
 
 # ── Datos de la biblioteca real ────────────────────────────────────────────
 # La biblioteca de DXF y los outputs generados contienen información de

@@ -48,6 +48,24 @@ PASO_GRILLA_FINAL = 10.0   # mm — resolución para el layout final
 GA_POBLACION    = 15   # individuos por generación
 GA_GENERACIONES = 30   # generaciones máximas antes del timeout
 
+# ── Retazos (sobrante recuperable) ─────────────────────────────────────────
+# Un retazo es un rectángulo libre de la chapa, lo bastante grande como para
+# volver a entrar a stock. Por debajo de estos mínimos el sobrante es scrap:
+# material que se descarta y que no tiene sentido registrar como inventario.
+#
+# Los mínimos los define la planta, no el algoritmo: un recorte de 80×90 mm
+# ocupa lugar en el rack y nunca se usa. Ajustar según el criterio del taller.
+RETAZO_LADO_MIN_MM     = 150.0    # ningún lado del retazo puede ser menor
+RETAZO_AREA_MIN_MM2    = 60000.0  # área mínima (equivale a 200×300 mm)
+RETAZO_MARGEN_BORDE_MM = 5.0      # borde de chapa no recuperable (amarre/corte)
+RETAZO_MAX_POR_CHAPA   = 3        # cuántos retazos extraer como máximo por chapa
+
+# Resolución del barrido que busca el rectángulo máximo inscrito.
+# Menor paso = medidas más ajustadas, pero el costo crece cuadráticamente.
+# El barrido siempre redondea HACIA ABAJO: el retazo informado nunca es más
+# grande que el real, para que la medida sirva sin verificar en planta.
+RETAZO_PASO_MM         = 10.0
+
 # ── Chapas por espesor (defaults confirmables en CLI) ──────────────────────
 # Clave  : espesor como float (mm)
 # Valor  : lista de opciones de tamaño disponibles → [ancho_mm, alto_mm]

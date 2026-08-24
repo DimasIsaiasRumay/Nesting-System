@@ -60,6 +60,44 @@ def _agregar_contorno_chapa(msp, ancho: float, alto: float) -> None:
     )
 
 
+def _agregar_retazo(msp, retazo) -> None:
+    """
+    Dibuja un retazo en la capa 'RETAZOS' con su medida como etiqueta.
+
+    Va en capa propia para que el operario pueda apagarla al cortar y
+    encenderla al momento de separar el sobrante: el rectángulo marca
+    exactamente dónde cortar el recorte que vuelve al rack.
+    """
+    x, y = retazo.x, retazo.y
+    puntos = [
+        (x, y),
+        (x + retazo.ancho, y),
+        (x + retazo.ancho, y + retazo.alto),
+        (x, y + retazo.alto),
+    ]
+    msp.add_lwpolyline(
+        puntos,
+        close=True,
+        dxfattribs={"layer": "RETAZOS", "color": 4},  # color 4 = cyan
+    )
+
+    try:
+        msp.add_text(
+            retazo.medida,
+            dxfattribs={
+                "layer":  "RETAZOS",
+                "height": min(retazo.ancho, retazo.alto) * 0.10,
+                "color":  4,
+            },
+        ).set_placement(
+            (x + retazo.ancho / 2, y + retazo.alto / 2),
+            align=TextEntityAlignment.MIDDLE_CENTER,
+        )
+    except Exception:
+        # La etiqueta es opcional — el rectángulo ya lleva la información
+        pass
+
+
 def _agregar_pieza(
     msp,
     pp: PlacedPiece,
@@ -140,6 +178,7 @@ def exportar_dxf(
     doc.layers.add("CHAPA",     color=7)
     doc.layers.add("PIEZAS",    color=1)
     doc.layers.add("ETIQUETAS", color=2)
+    doc.layers.add("RETAZOS",   color=4)
 
     # ── Contorno de chapa ─────────────────────────────────────────────────
     _agregar_contorno_chapa(msp, sheet.ancho, sheet.alto)
@@ -166,6 +205,13 @@ def exportar_dxf(
                 pp.piece.id_unico, e,
             )
             piezas_err += 1
+
+    # ── Retazos recuperables ──────────────────────────────────────────────
+    for retazo in resultado.retazos:
+        try:
+            _agregar_retazo(msp, retazo)
+        except Exception as e:
+            logger.error("Error exportando retazo %s: %s", retazo.medida, e)
 
     # ── Bloque de información en el DXF (comentario de cabecera) ──────────
     _agregar_bloque_info(msp, resultado)
@@ -194,7 +240,11 @@ def _agregar_bloque_info(msp, resultado: NestResult) -> None:
         f"Chapa:   {sheet.ancho} x {sheet.alto} mm  (#{sheet.numero})",
         f"Piezas:  {resultado.cantidad_piezas}",
         f"Eficiencia: {resultado.eficiencia:.1f}%",
+        f"Retazo recuperable: {resultado.porcentaje_retazo:.1f}%",
+        f"Scrap: {resultado.porcentaje_scrap:.1f}%",
     ]
+    for retazo in resultado.retazos:
+        info_lines.append(f"  - retazo {retazo.medida}")
     if resultado.es_parcial:
         info_lines.append("ATENCION: solucion parcial (timeout)")
 
@@ -298,6 +348,7 @@ def generar_reporte_txt(
     total_piezas    = 0
     ef_acumulada    = 0.0
     chapas_contadas = 0
+    todos_retazos: list = []
 
     for espesor in sorted(todos_resultados.keys()):
         resultados = todos_resultados[espesor]
@@ -309,12 +360,21 @@ def generar_reporte_txt(
                 f"  Chapa #{r.sheet.numero:>2}  |  "
                 f"{r.sheet.ancho:.0f}×{r.sheet.alto:.0f} mm  |  "
                 f"{r.cantidad_piezas:>3} piezas  |  "
-                f"{r.eficiencia:>5.1f}% efic.{parcial}"
+                f"{r.eficiencia:>5.1f}% efic.  |  "
+                f"{r.porcentaje_retazo:>5.1f}% retazo  |  "
+                f"{r.porcentaje_scrap:>5.1f}% scrap{parcial}"
             )
+            for retazo in r.retazos:
+                lineas.append(
+                    f"        └─ retazo {retazo.medida:>18}  "
+                    f"({retazo.area_m2:.3f} m²)  "
+                    f"en X={retazo.x:.0f} Y={retazo.y:.0f}"
+                )
             total_chapas    += 1
             total_piezas    += r.cantidad_piezas
             ef_acumulada    += r.eficiencia
             chapas_contadas += 1
+            todos_retazos.extend(r.retazos)
         lineas.append("")
 
     lineas.append(sep)
@@ -327,6 +387,34 @@ def generar_reporte_txt(
             f"  Eficiencia promedio   : {ef_acumulada / chapas_contadas:.1f}%"
         )
     lineas.append(sep)
+
+    # ── Inventario de retazos ─────────────────────────────────────────────
+    # Esta sección es la que convierte el sobrante en stock: cada línea es
+    # material con medida conocida que puede volver a cortarse.
+    if todos_retazos:
+        area_total_m2 = sum(r.area_m2 for r in todos_retazos)
+        lineas.append("")
+        lineas.append(sep)
+        lineas.append("  RETAZOS RECUPERABLES")
+        lineas.append(sep)
+        lineas.append(
+            f"  {'Espesor':>8}  {'Medida':>18}  {'Área':>9}  {'Origen':>10}"
+        )
+        lineas.append("  " + "-" * 52)
+
+        for r in sorted(todos_retazos,
+                        key=lambda x: (x.espesor, -x.area)):
+            lineas.append(
+                f"  {r.espesor:>6} mm  {r.medida:>18}  "
+                f"{r.area_m2:>6.3f} m²  {'chapa #' + str(r.chapa_numero):>10}"
+            )
+
+        lineas.append("  " + "-" * 52)
+        lineas.append(
+            f"  {len(todos_retazos)} retazo(s)  |  "
+            f"{area_total_m2:.3f} m² recuperables"
+        )
+        lineas.append(sep)
 
     ruta_salida.parent.mkdir(parents=True, exist_ok=True)
     ruta_salida.write_text("\n".join(lineas), encoding="utf-8")

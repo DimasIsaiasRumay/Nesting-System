@@ -34,8 +34,11 @@ B. Geometría   → reconstruye contornos cerrados: tolerancia de cierre,
 C. Nesting     → ubica las piezas en la chapa con Bottom-Left Fill +
                  algoritmo genético (DEAP) que evoluciona el orden y la
                  rotación de las piezas
-D. Entregable  → layout DXF listo para revisar, preview PNG por chapa y
-                 reporte de eficiencia por espesor
+C bis. Retazos → resta las piezas a la chapa y busca el rectángulo máximo
+                 inscrito en lo que queda: convierte el sobrante en
+                 medidas concretas, separando retazo útil de scrap
+D. Entregable  → layout DXF listo para revisar, preview PNG por chapa,
+                 reporte de eficiencia e inventario de retazos por espesor
 ```
 
 ## Decisiones técnicas (y por qué)
@@ -46,6 +49,8 @@ D. Entregable  → layout DXF listo para revisar, preview PNG por chapa y
 | **Doble resolución de grilla** (gruesa para evolucionar, fina para el layout final) | La búsqueda del GA es exponencial respecto a la resolución. Evolucionar con paso de 50 mm y reconstruir con 10 mm da el mejor balance calidad/tiempo medido. |
 | **Timeout dinámico por chapa** (`t = base + piezas × factor`) | Una chapa con 60 piezas legítimamente necesita más tiempo que una con 6. El timeout fijo cortaba los casos grandes a mitad de búsqueda. |
 | **Tolerancia de cierre de contornos** (1 mm) | Los DXF reales vienen de CAD con microaberturas entre entidades. Sin sanitización geométrica, la mitad de las piezas reales no forma un polígono válido. |
+| **Rectángulo máximo inscrito por barrido de grilla**, en lugar del polígono libre exacto | En planta el retazo se guarda en un rack y se vuelve a cortar: el dato accionable es "tengo un recorte de 400×1200", no la forma exacta del sobrante. El barrido marca una celda como libre solo si entra completa, así la medida informada nunca es mayor que la real. |
+| **Separar retazo de scrap** con un mínimo de lado y área | Un porcentaje de eficiencia no distingue entre un recorte de 400×1200 que vuelve al stock y el mismo porcentaje repartido en huecos de 20 mm. Sin ese corte, el "sobrante" no es un dato accionable. |
 | **`ezdxf` + `shapely` + `pyclipper`** | Lectura DXF robusta, geometría 2D validada y operaciones de polígonos con wheels precompilados para Windows (sin fricción de instalación en la máquina de planta). |
 
 ## Estructura del proyecto
@@ -58,9 +63,10 @@ nesting-system/
 │   ├── scanner.py     Escaneo de la biblioteca por cliente/proyecto
 │   ├── geometry.py    Reconstrucción y sanitización de contornos
 │   ├── nesting.py     Motor BLF + algoritmo genético
+│   ├── remnants.py    Cálculo del retazo: rectángulo máximo inscrito
 │   ├── visualizer.py  Previews PNG por chapa
 │   └── exporter.py    Export del layout a DXF + reporte de texto
-├── models/            Dataclasses: Piece, Sheet, NestResult
+├── models/            Dataclasses: Piece, Sheet, NestResult, Remnant
 ├── utils/             CLI interactiva y logging
 ├── tools/             Diagnóstico de archivos DXF problemáticos
 └── tests/             pytest: geometría, nesting y scanner
@@ -88,9 +94,12 @@ Proyecto en desarrollo activo, nacido de una necesidad real de planta.
 
 - [x] Pipeline completo DXF → layout + reporte de eficiencia
 - [x] Sanitización geométrica de DXF reales (contornos abiertos, arcos, splines)
-- [x] Tests de geometría, nesting y scanner
+- [x] Cálculo de retazos por chapa: medidas, ubicación y separación de scrap
+- [x] Tests de geometría, nesting, scanner y retazos
+- [ ] Persistir los retazos en base de datos para consultarlos como stock
+      (el modelo `Remnant` ya expone los campos de la fila; falta el repositorio)
+- [ ] Consumir retazos existentes como material de entrada del nesting
 - [ ] Mejorar eficiencia de aprovechamiento en chapas con muchas piezas (NFP con `pyclipper` en lugar de grilla)
-- [ ] Registro histórico de sobrantes por chapa para recuperación en proyectos futuros
 - [ ] Integración con el sistema de gestión central (SET IN 4.0) como fuente de listas de corte
 
 ## Contexto

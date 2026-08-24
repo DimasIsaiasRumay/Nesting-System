@@ -6,6 +6,19 @@ from datetime import date
 from config import DIR_LOGS
 
 
+# La consola de Windows abre stdout en cp1252. Cualquier carácter fuera de
+# ese juego —las flechas y guiones largos que usan los mensajes de log, o el
+# ⚠ que imprime main.py— lanza UnicodeEncodeError al escribir.
+# El handler de archivo ya fuerza utf-8; esto alinea la consola.
+# errors="replace" garantiza que un carácter raro degrade a "?" en pantalla
+# en lugar de cortar la corrida.
+try:
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+except (AttributeError, OSError):
+    # Python <3.7 o stdout redirigido a un stream sin reconfigure()
+    pass
+
+
 def get_logger(name: str) -> logging.Logger:
     """
     Devuelve un logger configurado con dos handlers:
